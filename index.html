@@ -1,7 +1,10 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="img/logo.png">
 <title>XHUA — Architecture + Designs</title>
+<script defer src="viewing.js"></script>
 <style>
+img,.tile,article a,#viewer{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+
 *{box-sizing:border-box}body{margin:0;font:15px Arial,"PingFang SC",sans-serif;color:#101010}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}
 header,footer{display:flex;align-items:center;justify-content:space-between;padding:16px 2vw}header{position:sticky;top:0;background:white;z-index:5}header a{display:flex;align-items:center;gap:12px}b{font:300 30px/1 Arial}nav{display:flex;gap:12px}
 .hero{position:relative;overflow:hidden;padding-top:10vw}.brand{position:absolute;top:3vw;left:15%;display:flex;font-size:2vw;letter-spacing:-.04em}.brand img{width:44vw}.brand span{padding-top:7vw}
@@ -96,13 +99,19 @@ html[lang=zh-CN] header.overlay #language span:first-child,html[lang=en] header.
 @media(prefers-reduced-motion:no-preference){.models img{transition:opacity .75s ease}}
 .project > article video{display:block;width:100%;height:auto;pointer-events:none}
 .project > article .xunie-slides img{aspect-ratio:4/3;object-fit:cover}
-.project > article a[href="img/xunie/IMG_1408.png"]{overflow:hidden}
+.project > article a:has(img[src="img/xunie/IMG_1408.png"]){overflow:hidden}
 .project > article img[src="img/xunie/IMG_1408.png"]{transform:scale(1.22)}
 .project > article .workflow img{aspect-ratio:6348/4000;object-fit:cover;object-position:top}
+#viewer{border:0;padding:0;background:#111;color:white;max-width:100vw;max-height:100dvh;overscroll-behavior:contain}
+#viewer::backdrop{background:#111e}
+#viewer img{display:block;width:auto;height:auto;max-width:96vw;max-height:94dvh;cursor:zoom-in}
+#viewer img.large{max-width:none;max-height:none;cursor:zoom-out}
+#viewer button{position:fixed;right:14px;top:14px;border:0;background:#111b;color:white;border-radius:50%;width:44px;height:44px;font:30px Arial;cursor:pointer}
+html:has(#viewer[open]){overflow:hidden}
 </style>
 <header><button id="language"><span lang="zh">中</span> / <span lang="en">EN</span></button><nav><a href="#index">Gallery</a></nav><div class="profile"><button aria-controls="bio" aria-expanded="false">XHUA</button>
 <div id="bio"><strong>Hua Xin</strong><br>香港大学　高级建筑设计学硕士<br>南京工业大学　建筑学学士<a class="email" href="mailto:adamxhua@outlook.com">adamxhua@outlook.com</a></div></div></header>
-<main></main><footer><span>© XHUA</span><a href="#" onclick="window.scrollTo(0,0);return false">Back to top ↑</a></footer>
+<main></main><dialog id="viewer"><img alt=""><button type="button">×</button></dialog><footer><span>© XHUA</span><a href="#" onclick="window.scrollTo(0,0);return false">Back to top ↑</a></footer>
 <script src="projects.js?v=copy1218"></script><script src="english.js?v=copy1218"></script><script>
 let en=localStorage.getItem('language')==='en'
 const language=document.getElementById('language'),bio=document.getElementById('bio'),originalBio=bio.innerHTML
@@ -190,6 +199,7 @@ function projectImages(pics,i){
   return xunieExtras(ordered.filter(featured).map(renderPhoto))+lower.map(renderPhoto).join('')
 }
 // Place each successive image in the shortest column, preserving its original proportions.
+const imgPath=link=>link.firstElementChild.getAttribute('src')
 function layoutProject(wall){
   const width=wall.clientWidth
   const columns=width<760?2:4
@@ -208,7 +218,7 @@ function layoutProject(wall){
   links.forEach(link=>{
     const span=Math.min(columns,Number(link.dataset.span))
     const starts=heights.slice(0,columns-span+1).map((_,c)=>Math.max(...heights.slice(c,c+span)))
-    const stagger=columns===4 && ['img/0-2.jpg','img/xunie/media3.mp4'].includes(link.getAttribute('href'))
+    const stagger=columns===4 && ['img/0-2.jpg','img/xunie/media3.mp4'].includes(imgPath(link))
     const c=stagger?1:firstColumn+span<=columns?firstColumn:starts.indexOf(Math.min(...starts))
     firstColumn+=span
     const img=link.firstElementChild
@@ -268,7 +278,7 @@ function startModels(link){
     slides[current].setAttribute('aria-hidden','true')
     current=next
     slides[current].setAttribute('aria-hidden','false')
-    link.href=slides[current].src
+
     updateContrast()
   }
   link.onkeydown=e=>{
@@ -285,7 +295,32 @@ function projectIndex(projects){
   return projects.map(([d],id)=>({d,id,end:Number(d.时间?.slice(-4) || 0)}))
     .sort((a,b)=>Number(a.id===11)-Number(b.id===11)||b.end-a.end)
 }
+const viewer=document.getElementById('viewer')
+const preview=viewer.querySelector('img')
+viewer.onclick=e=>{
+  if(e.target===preview)preview.classList.toggle('large')
+  else viewer.close()
+}
+function enablePreview(link){
+  link.removeAttribute('href')
+  link.tabIndex=0
+  link.setAttribute('role','button')
+  link.setAttribute('aria-haspopup','dialog')
+  link.onclick=()=>{
+    const photo=link.querySelector('img:not([aria-hidden="true"])')
+    preview.classList.remove('large')
+    preview.src=photo.src
+    preview.alt=photo.alt
+    viewer.setAttribute('aria-label',photo.alt)
+    viewer.querySelector('button').setAttribute('aria-label',pick('关闭','Close'))
+    viewer.showModal()
+  }
+  link.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();link.click()}
+  })
+}
 function render(){
+viewer.close()
 clearInterval(modelTimer)
 wallObserver.disconnect()
 const projects=records()
@@ -301,6 +336,9 @@ if(detail){
 let [d,pics]=projects[i]
 main.innerHTML=`<section class="project"><article>${projectImages(pics,i)}</article><div class="project-copy"><h1>${title(i)}</h1><div class="project-note">${Object.entries(d).filter(([k,v])=>v&& !['标题','设计简介','工作成就'].includes(k)).map(([k,v])=>pick(k,fields[k])+'　'+v).join('<br>')}</div><div class="project-note">${['设计简介','工作成就'].filter(k=>d[k]).map(k=>`<p>${pick(k,fields[k])}　${d[k]}</p>`).join('')}</div></div><a class="return-home" href="#home" aria-label="${pick('返回首页','Back to home')}" title="${pick('返回首页','Back to home')}"><svg aria-hidden="true" width="36" height="32" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M34 16H2m13-13L2 16l13 13"/></svg></a></section>`
 const wall=main.querySelector('.project > article')
+wall.querySelectorAll('a:not([href$=".html"])').forEach(link=>{
+  if(link.firstElementChild.matches('img'))enablePreview(link)
+})
 layoutProject(wall)
 wallObserver.observe(wall)
 const models=wall.querySelector('.models')
